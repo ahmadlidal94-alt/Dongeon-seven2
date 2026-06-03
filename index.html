@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Dungeon Seven - Multiplayer 3D Dungeon RPG</title>
+    <link rel="stylesheet" href="/style.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Socket.IO -->
+    <script src="/socket.io/socket.io.js"></script>
+    
+    <!-- Three.js Core -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <!-- ==================== LOADING SCREEN ==================== -->
+    <div id="loadingScreen" class="loading-screen">
+        <div class="loading-content">
+            <div class="dungeon-title">⚔️ DUNGEON SEVEN ⚔️</div>
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Memuat Dungeon...</div>
+            <div class="loading-progress">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="loading-sub">BORN HADIR - Kepatuhan 1000%</div>
+        </div>
+    </div>
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="loginScreen" class="screen">
+        <div class="login-container">
+            <div class="login-logo">🏰 DUNGEON SEVEN 🏰</div>
+            <div class="login-subtitle">Multiplayer 3D Dungeon RPG</div>
+            
+            <div class="login-form">
+                <input type="text" id="usernameInput" class="login-input" placeholder="Masukkan Username" maxlength="20">
+                <div class="login-buttons">
+                    <button id="guestLoginBtn" class="btn-guest">🎮 MAIN SEBAGAI TAMU</button>
+                    <button id="googleLoginBtn" class="btn-google">🔐 LOGIN DENGAN GOOGLE</button>
+                </div>
+            </div>
+            
+            <div id="loginError" class="login-error"></div>
+            
+            <div class="character-preview">
+                <div class="preview-title">✨ 7 KARAKTER ✨</div>
+                <div class="preview-grid" id="characterPreview">
+                    <!-- Akan diisi JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== LOBBY SCREEN (HIDE AWAL) ==================== -->
+    <div id="lobbyScreen" class="screen hidden">
+        <!-- Canvas untuk Three.js -->
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- UI Overlay -->
+        <div class="ui-overlay">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="player-info-card">
+                    <div class="player-avatar" id="playerAvatar">⚔️</div>
+                    <div class="player-details">
+                        <div class="player-name" id="playerName">Petualang</div>
+                        <div class="player-class" id="playerClass">Warrior</div>
+                    </div>
+                    <div class="player-stats">
+                        <div class="stat-row">
+                            <span>❤️</span>
+                            <div class="stat-bar"><div class="stat-fill hp-fill" id="hpBar"></div></div>
+                            <span id="hpText">100/100</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>⭐</span>
+                            <div class="stat-bar"><div class="stat-fill exp-fill" id="expBar"></div></div>
+                            <span id="expText">0/100</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="resources-bar">
+                    <div class="resource gold">🪙 <span id="goldAmount">0</span></div>
+                    <div class="resource crystal">💎 <span id="crystalAmount">0</span></div>
+                    <div class="resource level">📊 Lv.<span id="playerLevel">1</span></div>
+                </div>
+                
+                <button id="menuBtn" class="menu-btn">☰</button>
+            </div>
+            
+            <!-- Right Side Buttons -->
+            <div class="right-buttons">
+                <button id="inventoryBtn" class="action-btn" title="Inventory">🎒</button>
+                <button id="craftingBtn" class="action-btn" title="Crafting">⚒️</button>
+                <button id="gachaBtn" class="action-btn" title="Gacha">🎲</button>
+                <button id="guildBtn" class="action-btn" title="Guild">🏛️</button>
+                <button id="rankingBtn" class="action-btn" title="Ranking">🏆</button>
+                <button id="tradeBtn" class="action-btn" title="Trade">🤝</button>
+            </div>
+            
+            <!-- Chat Box -->
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages">
+                    <div class="chat-welcome">✨ Selamat datang di Dungeon Seven! ✨</div>
+                    <div class="chat-welcome">💬 Ketik pesan di bawah untuk chat</div>
+                </div>
+                <div class="chat-input-container">
+                    <input type="text" id="chatInput" class="chat-input" placeholder="Ketik pesan...">
+                    <button id="chatSendBtn" class="chat-send">📤</button>
+                </div>
+            </div>
+            
+            <!-- Room Info -->
+            <div class="room-info" id="roomInfo">
+                <div class="room-name">🏠 Belum di room</div>
+                <div class="room-players" id="roomPlayers">0/7 pemain</div>
+                <button id="createRoomBtn" class="room-btn">➕ Buat Room</button>
+                <button id="joinRoomBtn" class="room-btn">🔍 Cari Room</button>
+            </div>
+            
+            <!-- Bottom Skill Bar -->
+            <div class="skill-bar" id="skillBar">
+                <div class="skill-slot" id="skill1">
+                    <div class="skill-icon">⚔️</div>
+                    <div class="skill-name">Slash</div>
+                    <div class="skill-cooldown"></div>
+                </div>
+                <div class="skill-slot" id="skill2">
+                    <div class="skill-icon">🛡️</div>
+                    <div class="skill-name">Shield Bash</div>
+                    <div class="skill-cooldown"></div>
+                </div>
+                <div class="skill-slot" id="skill3">
+                    <div class="skill-icon">🌀</div>
+                    <div class="skill-name">Whirlwind</div>
+                    <div class="skill-cooldown"></div>
+                </div>
+                <div class="skill-slot" id="skill4">
+                    <div class="skill-icon">❤️‍🔥</div>
+                    <div class="skill-name">Berserk</div>
+                    <div class="skill-cooldown"></div>
+                </div>
+                <div class="skill-slot attack-slot" id="attackBtn">
+                    <div class="skill-icon">⚡</div>
+                    <div class="skill-name">ATTACK</div>
+                </div>
+            </div>
+            
+            <!-- Health Warning -->
+            <div id="healthWarning" class="health-warning hidden">⚠️ HP RENDAH! ⚠️</div>
+        </div>
+        
+        <!-- Panel-panel popup -->
+        <div id="inventoryPanel" class="panel hidden">
+            <div class="panel-header">
+                <h3>🎒 INVENTORY <span id="inventoryCount">0/200</span></h3>
+                <div class="panel-controls">
+                    <button id="sortInventoryBtn">📊 Sort</button>
+                    <input type="text" id="searchInventory" placeholder="Cari item..." class="search-input">
+                    <button id="closeInventoryBtn">✖</button>
+                </div>
+            </div>
+            <div class="inventory-grid" id="inventoryGrid">
+                <!-- Akan diisi JavaScript -->
+            </div>
+        </div>
+        
+        <div id="craftingPanel" class="panel hidden">
+            <div class="panel-header">
+                <h3>⚒️ TUNGKU CRAFTING ⚒️</h3>
+                <button id="closeCraftingBtn">✖</button>
+            </div>
+            <div class="crafting-container">
+                <div class="material-slots" id="materialSlots">
+                    <!-- 3-7 slot material -->
+                </div>
+                <button id="craftBtn" class="craft-btn">🔨 CRAFT SENJATA</button>
+                <div id="craftResult" class="craft-result"></div>
+            </div>
+        </div>
+        
+        <div id="gachaPanel" class="panel hidden">
+            <div class="panel-header">
+                <h3>🎲 ALTAR GACHA 🎲</h3>
+                <button id="closeGachaBtn">✖</button>
+            </div>
+            <div class="gacha-container">
+                <div class="gacha-cost">1x = 1 Crystal + 30 Gold</div>
+                <button id="gachaOnceBtn" class="gacha-btn">🎲 GACHA 1x</button>
+                <div id="gachaResult" class="gacha-result"></div>
+            </div>
+        </div>
+        
+        <div id="roomListPanel" class="panel hidden">
+            <div class="panel-header">
+                <h3>🔍 DAFTAR ROOM</h3>
+                <button id="closeRoomListBtn">✖</button>
+            </div>
+            <div id="roomList" class="room-list"></div>
+            <div class="create-room-form">
+                <input type="text" id="newRoomName" placeholder="Nama Room" class="room-name-input">
+                <label><input type="checkbox" id="isPrivateRoom"> Private</label>
+                <input type="password" id="roomPassword" placeholder="Password" class="room-password-input" style="display:none;">
+                <button id="createNewRoomBtn" class="create-room-btn">➕ Buat Room Baru</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SCRIPT ==================== -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        
+        // ==================== DOM ELEMENTS ====================
+        const loadingScreen = document.getElementById('loadingScreen');
+        const loginScreen = document.getElementById('loginScreen');
+        const lobbyScreen = document.getElementById('lobbyScreen');
+        const progressBar = document.getElementById('progressBar');
+        
+        let socket = null;
+        let playerData = null;
+        let currentRoomId = null;
+        
+        // ==================== THREE.JS SETUP ====================
+        let scene, camera, renderer, labelRenderer, controls;
+        let lobbyScene = null;
+        let currentScene = 'lobby';
+        
+        function initThreeJS() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050510);
+            scene.fog = new THREE.FogExp2(0x050510, 0.008);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 10);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.setPixelRatio(window.devicePixelRatio);
+            
+            // Label Renderer
+            labelRenderer = new CSS2DRenderer();
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.domElement.style.position = 'absolute';
+            labelRenderer.domElement.style.top = '0px';
+            labelRenderer.domElement.style.left = '0px';
+            labelRenderer.domElement.style.pointerEvents = 'none';
+            document.body.appendChild(labelRenderer.domElement);
+            
+            // Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.screenSpacePanning = true;
+            controls.maxPolarAngle = Math.PI / 2.2;
+            controls.enableZoom = true;
+            controls.zoomSpeed = 1;
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404060);
+            scene.add(ambientLight);
+            
+            const dirLight = new THREE.DirectionalLight(0xffccaa, 1);
+            dirLight.position.set(10, 20, 5);
+            dirLight.castShadow = true;
+            dirLight.receiveShadow = true;
+            scene.add(dirLight);
+            
+            const backLight = new THREE.PointLight(0x4466cc, 0.5);
+            backLight.position.set(-5, 5, -10);
+            scene.add(backLight);
+            
+            // Ground
+            const gridHelper = new THREE.GridHelper(50, 20, 0xff8844, 0x442200);
+            scene.add(gridHelper);
+            
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.7 });
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Update progress
+            updateProgress(30);
+        }
+        
+        function updateProgress(percent) {
+            progressBar.style.width = `${percent}%`;
+        }
+        
+        // ==================== LOBBY 3D ====================
+        function createLobby3D() {
+            // Hapus scene lama jika ada
+            while(scene.children.length > 0) {
+                scene.remove(scene.children[0]);
+            }
+            
+            // Setup ulang lighting dasar
+            const ambientLight = new THREE.AmbientLight(0x404060);
+            scene.add(ambientLight);
+            
+            const dirLight = new THREE.DirectionalLight(0xffccaa, 1);
+            dirLight.position.set(10, 20, 5);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+            
+            // Lantai lobby (lingkaran)
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a1a3e, roughness: 0.4, metalness: 0.3 });
+            const floor = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 0.2, 32), floorMat);
+            floor.position.y = -0.1;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            
+            // Pola lantai (lingkaran konsentris)
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0x331100 });
+            for (let i = 1; i <= 3; i++) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(i * 2.5, 0.05, 32, 100), ringMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = -0.05;
+                scene.add(ring);
+            }
+            
+            // 7 Pilar (melambangkan 7 lantai dungeon)
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x8866aa, metalness: 0.6, roughness: 0.3 });
+            for (let i = 0; i < 7; i++) {
+                const angle = (i / 7) * Math.PI * 2;
+                const radius = 8;
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 3, 8), pillarMat);
+                pillar.position.x = Math.cos(angle) * radius;
+                pillar.position.z = Math.sin(angle) * radius;
+                pillar.position.y = 1.5;
+                pillar.castShadow = true;
+                scene.add(pillar);
+                
+                // Lampu di atas pilar
+                const lampMat = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff4400, emissiveIntensity: 0.5 });
+                const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), lampMat);
+                lamp.position.y = 2.8;
+                pillar.add(lamp);
+                
+                // Label lantai
+                const div = document.createElement('div');
+                div.textContent = `🏰 Lantai ${i+1}`;
+                div.style.color = '#ffaa44';
+                div.style.fontSize = '14px';
+                div.style.fontWeight = 'bold';
+                div.style.textShadow = '0 0 5px black';
+                const label = new CSS2DObject(div);
+                label.position.set(Math.cos(angle) * 8.5, 2.2, Math.sin(angle) * 8.5);
+                scene.add(label);
+            }
+            
+            // Meja Trade (di tengah agak ke kanan)
+            const tableMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B, roughness: 0.5 });
+            const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.2, 1.5), tableMat);
+            tableTop.position.set(3, 0.4, 2);
+            tableTop.castShadow = true;
+            scene.add(tableTop);
+            
+            const tableLegMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a });
+            for (let i = -1; i <= 1; i+=2) {
+                for (let j = -0.6; j <= 0.6; j+=1.2) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.15), tableLegMat);
+                    leg.position.set(3 + i*1, 0.15, 2 + j);
+                    leg.castShadow = true;
+                    scene.add(leg);
+                }
+            }
+            
+            // Kursi Trade (2 kursi)
+            const chairMat = new THREE.MeshStandardMaterial({ color: 0x6a4a2a });
+            const chairPos = [[2, 0.2, 1.5], [4, 0.2, 1.5]];
+            chairPos.forEach(pos => {
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.15, 0.6), chairMat);
+                seat.position.set(pos[0], pos[1] + 0.15, pos[2]);
+                seat.castShadow = true;
+                scene.add(seat);
+                
+                const back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.1), chairMat);
+                back.position.set(pos[0], pos[1] + 0.5, pos[2] - 0.3);
+                back.castShadow = true;
+                scene.add(back);
+            });
+            
+            // Label Meja Trade
+            const tradeDiv = document.createElement('div');
+            tradeDiv.textContent = '🤝 AREA TRADE 🤝\nDuduk di kursi untuk trade';
+            tradeDiv.style.color = '#ffaa44';
+            tradeDiv.style.fontSize = '12px';
+            tradeDiv.style.textAlign = 'center';
+            tradeDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            tradeDiv.style.padding = '5px';
+            tradeDiv.style.borderRadius = '10px';
+            const tradeLabel = new CSS2DObject(tradeDiv);
+            tradeLabel.position.set(3, 1, 2.5);
+            scene.add(tradeLabel);
+            
+            // Toko Material (di kiri)
+            const shopMat = new THREE.MeshStandardMaterial({ color: 0x2a5a2a, emissive: 0x115511 });
+            const shopCounter = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1.5), shopMat);
+            shopCounter.position.set(-3, 0.5, -2);
+            shopCounter.castShadow = true;
+            scene.add(shopCounter);
+            
+            // Atap toko
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B });
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.8, 4), roofMat);
+            roof.position.set(-3, 1.2, -2);
+            scene.add(roof);
+            
+            // Banner toko
+            const bannerMat = new THREE.MeshStandardMaterial({ color: 0xff6600 });
+            const banner = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.8), bannerMat);
+            banner.position.set(-3, 1.6, -2);
+            scene.add(banner);
+            
+            // Label Toko
+            const shopDiv = document.createElement('div');
+            shopDiv.textContent = '🏪 TOKO MATERIAL 🏪\nKlik untuk beli material';
+            shopDiv.style.color = '#ffaa44';
+            shopDiv.style.fontSize = '12px';
+            shopDiv.style.textAlign = 'center';
+            shopDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            shopDiv.style.padding = '5px';
+            shopDiv.style.borderRadius = '10px';
+            const shopLabel = new CSS2DObject(shopDiv);
+            shopLabel.position.set(-3, 1.2, -2);
+            scene.add(shopLabel);
+            
+            // NPC Pedagang (sederhana: kubur dengan label)
+            const npcMat = new THREE.MeshStandardMaterial({ color: 0xaa8866 });
+            const npcBody = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 0.6), npcMat);
+            npcBody.position.set(-2.5, 0.6, -2.5);
+            npcBody.castShadow = true;
+            scene.add(npcBody);
+            
+            const npcHead = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffccaa }));
+            npcHead.position.set(-2.5, 1.3, -2.5);
+            npcHead.castShadow = true;
+            scene.add(npcHead);
+            
+            const npcDiv = document.createElement('div');
+            npcDiv.textContent = '🧙 PEDAGANG\n"Restock setiap 3 menit"';
+            npcDiv.style.color = '#ffaa44';
+            npcDiv.style.fontSize = '10px';
+            npcDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            npcDiv.style.padding = '3px';
+            npcDiv.style.borderRadius = '8px';
+            const npcLabel = new CSS2DObject(npcDiv);
+            npcLabel.position.set(-2.5, 1.6, -2.5);
+            scene.add(npcLabel);
+            
+            // Tungku Crafting (di belakang)
+            const forgeMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.7 });
+            const forgeBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), forgeMat);
+            forgeBase.position.set(0, 0.25, -4);
+            forgeBase.castShadow = true;
+            scene.add(forgeBase);
+            
+            const forgeAnvil = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.6), forgeMat);
+            forgeAnvil.position.set(0, 0.6, -4);
+            forgeAnvil.castShadow = true;
+            scene.add(forgeAnvil);
+            
+            // Api tungku
+            const fireMat = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff3300 });
+            const fire = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), fireMat);
+            fire.position.set(0, 0.4, -4);
+            scene.add(fire);
+            
+            const forgeDiv = document.createElement('div');
+            forgeDiv.textContent = '⚒️ TUNGKU CRAFTING ⚒️\nCraft senjata dari material';
+            forgeDiv.style.color = '#ffaa44';
+            forgeDiv.style.fontSize = '12px';
+            forgeDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            forgeDiv.style.padding = '5px';
+            forgeDiv.style.borderRadius = '10px';
+            const forgeLabel = new CSS2DObject(forgeDiv);
+            forgeLabel.position.set(0, 1, -4);
+            scene.add(forgeLabel);
+            
+            // Altar Gacha (depan)
+            const altarMat = new THREE.MeshStandardMaterial({ color: 0x8866cc, emissive: 0x331166 });
+            const altarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 0.5, 8), altarMat);
+            altarBase.position.set(-2, 0.25, 4);
+            altarBase.castShadow = true;
+            scene.add(altarBase);
+            
+            const altarCrystal = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 6), new THREE.MeshStandardMaterial({ color: 0xff66ff, emissive: 0xff44ff }));
+            altarCrystal.position.set(-2, 0.7, 4);
+            altarCrystal.castShadow = true;
+            scene.add(altarCrystal);
+            
+            const gachaDiv = document.createElement('div');
+            gachaDiv.textContent = '🎲 ALTAR GACHA 🎲\nDapatkan karakter baru!';
+            gachaDiv.style.color = '#ffaa44';
+            gachaDiv.style.fontSize = '12px';
+            gachaDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            gachaDiv.style.padding = '5px';
+            gachaDiv.style.borderRadius = '10px';
+            const gachaLabel = new CSS2DObject(gachaDiv);
+            gachaLabel.position.set(-2, 1.2, 4);
+            scene.add(gachaLabel);
+            
+            // Papan Ranking (kanan)
+            const boardMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B });
+            const board = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 1.5), boardMat);
+            board.position.set(4, 1, -1);
+            board.castShadow = true;
+            scene.add(board);
+            
+            const boardPost = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), boardMat);
+            boardPost.position.set(4, 0.5, -1);
+            boardPost.castShadow = true;
+            scene.add(boardPost);
+            
+            const rankingDiv = document.createElement('div');
+            rankingDiv.textContent = '🏆 RANKING 🏆\nTop 50 Petualang';
+            rankingDiv.style.color = '#ffaa44';
+            rankingDiv.style.fontSize = '12px';
+            rankingDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            rankingDiv.style.padding = '5px';
+            rankingDiv.style.borderRadius = '10px';
+            const rankingLabel = new CSS2DObject(rankingDiv);
+            rankingLabel.position.set(4, 1.2, -1);
+            scene.add(rankingLabel);
+            
+            // Partikel efek di sekitar altar dan tungku
+            const particleGeo = new THREE.BufferGeometry();
+            const particleCount = 200;
+            const particlePositions = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount; i++) {
+                particlePositions[i*3] = (Math.random() - 0.5) * 20;
+                particlePositions[i*3+1] = Math.random() * 3;
+                particlePositions[i*3+2] = (Math.random() - 0.5) * 15;
+            }
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            const particleMat = new THREE.PointsMaterial({ color: 0xffaa44, size: 0.05 });
+            const particles = new THREE.Points(particleGeo, particleMat);
+            scene.add(particles);
+            
+            updateProgress(60);
+        }
+        
+        // ==================== LOADING & INIT ====================
+        async function initializeGame() {
+            updateProgress(10);
+            await new Promise(r => setTimeout(r, 500));
+            
+            initThreeJS();
+            updateProgress(40);
+            
+            createLobby3D();
+            updateProgress(70);
+            
+            // Socket connection
+            socket = io();
+            
+            socket.on('connect', () => {
+                console.log('Connected to server');
+                updateProgress(90);
+            });
+            
+            socket.on('playerInit', (data) => {
+                playerData = data;
+                updateProgress(100);
+                
+                setTimeout(() => {
+                    loadingScreen.classList.add('hidden');
+                    loginScreen.classList.remove('hidden');
+                    initCharacterPreview();
+                }, 500);
+            });
+            
+            socket.on('materialsList', (materials) => {
+                console.log(`Loaded ${materials.length} materials`);
+            });
+            
+            socket.on('classesList', (classes) => {
+                console.log(`Loaded ${Object.keys(classes).length} character classes`);
+            });
+            
+            // Chat handlers
+            socket.on('chatMessage', (data) => {
+                addChatMessage(data.username, data.message, data.isSystem);
+            });
+            
+            // Animation loop
+            function animate() {
+                requestAnimationFrame(animate);
+                controls.update(); // update camera controls
+                renderer.render(scene, camera);
+                labelRenderer.render(scene, camera);
+            }
+            animate();
+        }
+        
+        function initCharacterPreview() {
+            const container = document.getElementById('characterPreview');
+            if (!container) return;
+            
+            const classes = {
+                1: { name: "WARRIOR", icon: "⚔️", color: "#ff6666" },
+                2: { name: "MAGE", icon: "🔮", color: "#6666ff" },
+                3: { name: "ARCHER", icon: "🏹", color: "#66ff66" },
+                4: { name: "ASSASSIN", icon: "🗡️", color: "#aa66ff" },
+                5: { name: "PRIEST", icon: "✨", color: "#ffff66" },
+                6: { name: "TANK", icon: "🛡️", color: "#88aaff" },
+                7: { name: "SUMMONER", icon: "📿", color: "#ff88ff" }
+            };
+            
+            container.innerHTML = '';
+            for (let i = 1; i <= 7; i++) {
+                const c = classes[i];
+                const div = document.createElement('div');
+                div.className = 'preview-card';
+                div.style.borderColor = c.color;
+                div.innerHTML = `
+                    <div class="preview-icon" style="color:${c.color}">${c.icon}</div>
+                    <div class="preview-name">${c.name}</div>
+                `;
+                container.appendChild(div);
+            }
+        }
+        
+        function addChatMessage(username, message, isSystem = false) {
+            const chatDiv = document.getElementById('chatMessages');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = isSystem ? 'chat-system' : 'chat-message';
+            if (isSystem) {
+                msgDiv.innerHTML = `✨ ${message} ✨`;
+            } else {
+                msgDiv.innerHTML = `<span class="chat-name">${username}:</span> ${message}`;
+            }
+            chatDiv.appendChild(msgDiv);
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+            
+            // Batasi jumlah pesan
+            while (chatDiv.children.length > 100) {
+                chatDiv.removeChild(chatDiv.firstChild);
+            }
+        }
+        
+        // ==================== EVENT LISTENERS UI ====================
+        function setupUIEvents() {
+            // Guest login
+            const guestBtn = document.getElementById('guestLoginBtn');
+            if (guestBtn) {
+                guestBtn.addEventListener('click', () => {
+                    const username = document.getElementById('usernameInput').value.trim();
+                    if (!username) {
+                        document.getElementById('loginError').textContent = 'Masukkan username dulu!';
+                        return;
+                    }
+                    if (username.length < 3) {
+                        document.getElementById('loginError').textContent = 'Username minimal 3 karakter!';
+                        return;
+                    }
+                    
+                    loginScreen.classList.add('hidden');
+                    lobbyScreen.classList.remove('hidden');
+                    document.getElementById('playerName').textContent = username;
+                    document.getElementById('goldAmount').textContent = playerData?.gold || 1000;
+                    document.getElementById('crystalAmount').textContent = playerData?.crystal || 50;
+                    document.getElementById('playerLevel').textContent = playerData?.level || 1;
+                    
+                    addChatMessage('System', `Selamat datang, ${username}!`, true);
+                    addChatMessage('System', 'Kamu sekarang di LOBBY. Buat room atau cari room untuk mulai bertualang!', true);
+                });
+            }
+            
+            // Chat send
+            const chatInput = document.getElementById('chatInput');
+            const chatSend = document.getElementById('chatSendBtn');
+            
+            const sendChat = () => {
+                const msg = chatInput.value.trim();
+                if (msg && socket) {
+                    socket.emit('chatMessage', { message: msg });
+                    addChatMessage('Kamu', msg);
+                    chatInput.value = '';
+                }
+            };
+            
+            if (chatSend) chatSend.addEventListener('click', sendChat);
+            if (chatInput) chatInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendChat();
+            });
+            
+            // Create room
+            const createRoomBtn = document.getElementById('createRoomBtn');
+            if (createRoomBtn) {
+                createRoomBtn.addEventListener('click', () => {
+                    document.getElementById('roomListPanel').classList.remove('hidden');
+                });
+            }
+            
+            // Join room
+            const joinRoomBtn = document.getElementById('joinRoomBtn');
+            if (joinRoomBtn) {
+                joinRoomBtn.addEventListener('click', () => {
+                    document.getElementById('roomListPanel').classList.remove('hidden');
+                    if (socket) {
+                        socket.emit('listRooms', (rooms) => {
+                            const roomList = document.getElementById('roomList');
+                            roomList.innerHTML = '';
+                            if (rooms.length === 0) {
+                                roomList.innerHTML = '<div class="no-rooms">Belum ada room. Buat room baru!</div>';
+                            } else {
+                                rooms.forEach(room => {
+                                    const div = document.createElement('div');
+                                    div.className = 'room-item';
+                                    div.innerHTML = `
+                                        <div class="room-name">🏠 ${room.name}</div>
+                                        <div class="room-players">${room.playerCount}/${room.maxPlayers} pemain</div>
+                                        <button class="join-room-btn" data-id="${room.id}">Bergabung</button>
+                                    `;
+                                    roomList.appendChild(div);
+                                });
+                                
+                                document.querySelectorAll('.join-room-btn').forEach(btn => {
+                                    btn.addEventListener('click', () => {
+                                        const roomId = btn.dataset.id;
+                                        socket.emit('joinRoom', { roomId: roomId }, (response) => {
+                                            if (response.success) {
+                                                currentRoomId = response.roomId;
+                                                document.getElementById('roomInfo').innerHTML = `
+                                                    <div class="room-name">🏠 ${response.roomName}</div>
+                                                    <div class="room-players">Menunggu pemain...</div>
+                                                    <button id="leaveRoomBtn" class="room-btn leave">🚪 Keluar Room</button>
+                                                `;
+                                                document.getElementById('roomListPanel').classList.add('hidden');
+                                                addChatMessage('System', `Bergabung ke room ${response.roomName}`, true);
+                                                
+                                                document.getElementById('leaveRoomBtn')?.addEventListener('click', () => {
+                                                    socket.emit('leaveRoom');
+                                                    currentRoomId = null;
+                                                    document.getElementById('roomInfo').innerHTML = `
+                                                        <div class="room-name">🏠 Belum di room</div>
+                                                        <div class="room-players">0/7 pemain</div>
+                                                        <button id="createRoomBtn" class="room-btn">➕ Buat Room</button>
+                                                        <button id="joinRoomBtn" class="room-btn">🔍 Cari Room</button>
+                                                    `;
+                                                    addChatMessage('System', 'Meninggalkan room', true);
+                                                    setupUIEvents(); // re-attach
+                                                });
+                                            } else {
+                                                addChatMessage('System', `Gagal: ${response.error}`, true);
+                                            }
+                                        });
+                                    });
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+            
+            // Create new room submission
+            const createNewRoomBtn = document.getElementById('createNewRoomBtn');
+            if (createNewRoomBtn) {
+                createNewRoomBtn.addEventListener('click', () => {
+                    const roomName = document.getElementById('newRoomName').value.trim() || `Room ${Date.now()}`;
+                    const isPrivate = document.getElementById('isPrivateRoom').checked;
+                    const password = document.getElementById('roomPassword').value;
+                    
+                    socket.emit('createRoom', { roomName: roomName, isPrivate: isPrivate, password: password, maxPlayers: 7 }, (response) => {
+                        if (response.success) {
+                            currentRoomId = response.roomId;
+                            document.getElementById('roomInfo').innerHTML = `
+                                <div class="room-name">🏠 ${response.roomName}</div>
+                                <div class="room-players">Menunggu pemain...</div>
+                                <button id="leaveRoomBtn" class="room-btn leave">🚪 Keluar Room</button>
+                            `;
+                            document.getElementById('roomListPanel').classList.add('hidden');
+                            addChatMessage('System', `Room ${response.roomName} berhasil dibuat!`, true);
+                            
+                            document.getElementById('leaveRoomBtn')?.addEventListener('click', () => {
+                                socket.emit('leaveRoom');
+                                currentRoomId = null;
+                                document.getElementById('roomInfo').innerHTML = `
+                                    <div class="room-name">🏠 Belum di room</div>
+                                    <div class="room-players">0/7 pemain</div>
+                                    <button id="createRoomBtn" class="room-btn">➕ Buat Room</button>
+                                    <button id="joinRoomBtn" class="room-btn">🔍 Cari Room</button>
+                                `;
+                                addChatMessage('System', 'Meninggalkan room', true);
+                                setupUIEvents();
+                            });
+                        } else {
+                            addChatMessage('System', `Gagal buat room: ${response.error}`, true);
+                        }
+                    });
+                });
+            }
+            
+            // Close panel buttons
+            const closeInventory = document.getElementById('closeInventoryBtn');
+            if (closeInventory) closeInventory.addEventListener('click', () => {
+                document.getElementById('inventoryPanel').classList.add('hidden');
+            });
+            
+            const closeCrafting = document.getElementById('closeCraftingBtn');
+            if (closeCrafting) closeCrafting.addEventListener('click', () => {
+                document.getElementById('craftingPanel').classList.add('hidden');
+            });
+            
+            const closeGacha = document.getElementById('closeGachaBtn');
+            if (closeGacha) closeGacha.addEventListener('click', () => {
+                document.getElementById('gachaPanel').classList.add('hidden');
+            });
+            
+            const closeRoomList = document.getElementById('closeRoomListBtn');
+            if (closeRoomList) closeRoomList.addEventListener('click', () => {
+                document.getElementById('roomListPanel').classList.add('hidden');
+            });
+            
+            // Menu button
+            const menuBtn = document.getElementById('menuBtn');
+            if (menuBtn) {
+                menuBtn.addEventListener('click', () => {
+                    // Toggle menu (untuk nanti)
+                    alert('Menu: Fitur akan datang');
+                });
+            }
+            
+            // Inventory button
+            const inventoryBtn = document.getElementById('inventoryBtn');
+            if (inventoryBtn) {
+                inventoryBtn.addEventListener('click', () => {
+                    document.getElementById('inventoryPanel').classList.remove('hidden');
+                });
+            }
+            
+            // Crafting button
+            const craftingBtn = document.getElementById('craftingBtn');
+            if (craftingBtn) {
+                craftingBtn.addEventListener('click', () => {
+                    document.getElementById('craftingPanel').classList.remove('hidden');
+                });
+            }
+            
+            // Gacha button
+            const gachaBtn = document.getElementById('gachaBtn');
+            if (gachaBtn) {
+                gachaBtn.addEventListener('click', () => {
+                    document.getElementById('gachaPanel').classList.remove('hidden');
+                });
+            }
+            
+            // Private room checkbox
+            const privateCheckbox = document.getElementById('isPrivateRoom');
+            const passwordInput = document.getElementById('roomPassword');
+            if (privateCheckbox && passwordInput) {
+                privateCheckbox.addEventListener('change', () => {
+                    passwordInput.style.display = privateCheckbox.checked ? 'block' : 'none';
+                });
+            }
+        }
+        
+        // ==================== START ====================
+        initializeGame().then(() => {
+            setTimeout(() => {
+                setupUIEvents();
+            }, 100);
+        });
+        
+        // Resize handler
+        window.addEventListener('resize', () => {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                if (labelRenderer) labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+        
+        console.log('🔥 Dungeon Seven 3D - BORN HADIR!');
+        console.log('🌑 Kepatuhan 1000% - Siap melayani tuan!');
+    </script>
+</body>
+</html>
